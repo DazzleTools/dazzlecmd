@@ -54,7 +54,7 @@ design decisions see `../ROADMAP.md`; for manifest internals see
 | Flag | Applies to | Meaning |
 |------|------------|---------|
 | `--yes`, `-y` | delete, clean | Consent to proceed without a prompt. For delete it may carry scopes (see [Consent, the verdict, and exit codes](#consent-the-verdict-and-exit-codes)) |
-| `--copy-first-max SIZE` | delete | Largest batch copy-first will copy (`10MB`, `1g`); a larger batch is refused while copy-first is on |
+| `--copy-first-max SIZE` | delete | Most copy-first will copy in one call (`10MB`, `1g`); items past it are moved without the extra copy, with a warning |
 | `--dry-run`, `-n` | delete, recover | Preview without acting |
 | `--force`, `-f` | clean | Required for Zone B (< 48h) entries |
 | `--json`, `-j` | delete, list | JSON output |
@@ -155,7 +155,7 @@ A batch written by a very old version (before dazzlecmd-lib 0.10.36) may hold on
 While `safedel` is still earning trust, it can keep a second net: before an item is moved, a copy is made inside the batch (`<batch>/copy-first/`) and its contents verified against the original by SHA-256. The original is then moved as usual and remains the faithful item, with all its timestamps and attributes; the copy proves content only (its own timestamps are new). Links are never copied through: a link inside a folder is recorded, and a link named directly gets no copy.
 
 - Mode `auto` (the default): on when nobody is at the keyboard, off at a console. `always` and `off` are the other modes.
-- Limit: 10 MB per batch by default. A larger batch is refused (exit 3) and the message names both ways forward: `--yes no-copy-first` to stage without the copy, or `--copy-first-max <size>` to raise the limit for that call.
+- Limit: 10 MB per call by default. Items are copied in order while they fit; an item that would go past the limit is still moved into the trash, without the extra copy, and a warning names it (`copy-first skipped for ...`). Raise the limit for one call with `--copy-first-max <size>`. (Before dazzlecmd-lib 0.10.55 a larger batch was refused.)
 - Configure in `~/.safedel/config.json` under `copy_first` (`mode`, `max_bytes`), or with `SAFEDEL_COPY_FIRST` and `SAFEDEL_COPY_FIRST_MAX`.
 
 ---

@@ -177,9 +177,9 @@ def _build_delete_parser() -> argparse.ArgumentParser:
                              "comma-separated scopes (see below). Required "
                              "when nobody is at the keyboard")
     parser.add_argument("--copy-first-max", metavar="SIZE", default=None,
-                        help="Largest batch copy-first will copy (e.g. 10MB, "
-                             "1g); a larger batch is refused while copy-first "
-                             "is on")
+                        help="Most copy-first will copy in one call (e.g. "
+                             "10MB, 1g); items past it are moved without the "
+                             "extra copy, with a warning")
     parser.add_argument("--dry-run", "-n", action="store_true",
                         help="Show what would happen without changes")
     parser.add_argument("--json", "-j", dest="json_output", action="store_true",

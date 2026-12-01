@@ -345,13 +345,15 @@ def test_scopes_override_the_configured_mode(cli, tmp_path, argv_scope, mode, ex
     assert rc == 0 and json.loads(out)["copy_first"] is expected
 
 
-def test_an_oversize_batch_is_refused_and_names_both_overrides(cli, tmp_path):
+def test_an_oversize_item_is_moved_without_a_copy_and_says_so(cli, tmp_path):
+    """dazzlecmd-lib 0.10.55: over the copy-first limit, the item is staged
+    without the extra copy (exit 0) and a warning names the way to raise it."""
     f = _write(tmp_path / "src" / "big.bin", b"z" * 500)
 
-    rc, out, err = cli(["--yes", f], copy_first="always", max_bytes=100, guard=True)
+    rc, out, err = cli(["--yes", f], copy_first="always", max_bytes=100)
 
-    assert rc == 3 and f.exists()
-    assert "no-copy-first" in err and "--copy-first-max" in err
+    assert rc == 0 and not f.exists()
+    assert "copy-first skipped" in out + err and "--copy-first-max" in out + err
 
 
 def test_copy_first_max_raises_the_limit_for_one_call(cli, tmp_path):
@@ -361,6 +363,10 @@ def test_copy_first_max_raises_the_limit_for_one_call(cli, tmp_path):
                        copy_first="always", max_bytes=100)
 
     assert rc == 0 and not f.exists()
+    # Since 0.10.55 an oversize item moves either way; the raised limit is what
+    # makes it get its copy.
+    assert "copy-first skipped" not in out + err
+    assert "Copy-first: 1 item(s)" in out + err
 
 
 def test_a_bad_copy_first_max_is_a_usage_error(cli, tmp_path):
