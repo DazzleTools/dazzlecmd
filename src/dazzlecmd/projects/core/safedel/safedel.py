@@ -114,7 +114,64 @@ from log_lib import OutputManager, init_output, get_output
 from dazzle_filekit.metadata import is_win32_available
 
 
-SUBCOMMANDS = {"list", "ls", "recover", "restore", "clean", "purge", "status", "info"}
+SUBCOMMANDS = {"list", "ls", "recover", "restore", "clean", "purge", "status", "info", "settle"}
+
+
+def _build_settle_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="dz safedel settle",
+        description="Release copy-first copies whose moved item is verified "
+                    "identical, once their window has passed. Copies only: "
+                    "a stored item is never removed.")
+    p.add_argument("--dry-run", "-n", action="store_true",
+                   help="Show what would be released or flagged; change nothing")
+    p.add_argument("--acknowledge", metavar="BATCH",
+                   help="Clear a batch's settle flag after looking; its copy is kept")
+    return p
+
+
+def _lazy_settle(store) -> None:
+    """The automatic pass before list/recover/status/delete: capped, never
+    waits on the lock, and never breaks the command it runs before.
+    Requires dazzlecmd-lib 0.10.60 (settle); silently absent before."""
+    try:
+        from dazzlecmd_lib.core.safedel import settle, settle_enabled
+    except ImportError:
+        return
+    try:
+        if not settle_enabled():
+            return
+        report = settle(store, lazy=True)
+    except Exception:  # noqa: BLE001 -- the command must still run
+        return
+    released = len(report.of("released"))
+    newly_flagged = [o for o in report.of("flagged") if not o.reason.startswith("already flagged")]
+    if released or newly_flagged:
+        print(f"  settle: released {released} copy-first cop{'y' if released == 1 else 'ies'}"
+              f"{f', flagged {len(newly_flagged)} (see dz safedel list)' if newly_flagged else ''}",
+              file=sys.stderr)
+
+
+def _do_settle(store, argv) -> int:
+    from dazzlecmd_lib.core.safedel import settle, acknowledge
+    args = _build_settle_parser().parse_args(argv)
+    if args.acknowledge:
+        if acknowledge(store, args.acknowledge):
+            print(f"  Acknowledged {args.acknowledge}: its copy is kept; settle will not re-check it.")
+            print(verdict_line("safedel", "ACKNOWLEDGED", args.acknowledge))
+            return 0
+        print(f"  {args.acknowledge}: no such batch, or it is not flagged.", file=sys.stderr)
+        print(verdict_line("safedel", "REFUSED", "not a flagged batch"))
+        return EXIT_REFUSED
+    report = settle(store, dry_run=args.dry_run)
+    for o in report.outcomes:
+        if o.state == "not-due":
+            continue
+        print(f"  {o.state:<17} {o.folder}  {o.reason}".rstrip())
+    released, flagged = len(report.of("released")), len(report.of("flagged"))
+    word = "WOULD RELEASE" if args.dry_run else "SETTLED"
+    print(verdict_line("safedel", word, f"{released} released, {flagged} flagged"))
+    return 0
 
 
 def _check_pywin32_startup_warning():
@@ -281,6 +338,14 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     # Check if first arg is a subcommand
     first = argv[0].lower()
+
+    if first == "settle":
+        return _do_settle(store, argv[1:])
+
+    # The automatic settle pass (copies only) before ordinary commands;
+    # clean is a person's own act and gets none.
+    if first not in ("clean", "purge") and not any(a in ("-h", "--help") for a in argv):
+        _lazy_settle(store)
 
     if first in ("list", "ls"):
         args = _build_list_parser().parse_args(argv[1:])

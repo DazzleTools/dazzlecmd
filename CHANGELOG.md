@@ -4,6 +4,12 @@ All notable changes to dazzlecmd are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions use [Semantic Versioning](https://semver.org/).
 
+## [0.13.18-alpha] - 2026-12-02
+
+### Added
+- **`dz safedel settle`** releases copy-first copies whose moved item is verified identical once their window has passed; `--dry-run` shows what it would release or flag, and `--acknowledge <batch>` clears a flag after you look (the copy is then kept). Copies only: a stored item is never removed.
+- **An automatic settle pass** runs before `list`, `recover`, `status` and a delete: quick (it skips copies over 50 MB), never waits on another safedel process, never breaks the command, and prints one line only when it released or flagged something. `copy_first.settle: off` in `~/.safedel/config.json` turns it off. `docs/USAGE.md` describes settle and its window. Requires dazzlecmd-lib 0.10.60 or later.
+
 ## [0.13.17-alpha] - 2026-12-01
 
 ### Changed
@@ -4524,7 +4530,7 @@ Phase 2 ships as a PATCH bump (0.7.8 -> 0.7.9) following the project's conventio
 - Core kit: rn (regex file renamer)
 - DazzleTools kit: dos2unix, delete-nul, srch-path, split
 
-[Unreleased]: https://github.com/DazzleTools/dazzlecmd/compare/v0.13.17a1...HEAD
+[Unreleased]: https://github.com/DazzleTools/dazzlecmd/compare/v0.13.18a1...HEAD
 [0.7.42]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.41...v0.7.42
 [0.7.41]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.40...v0.7.41
 [0.7.40]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.39...v0.7.40

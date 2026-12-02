@@ -158,6 +158,14 @@ While `safedel` is still earning trust, it can keep a second net: before an item
 - Limit: 10 MB per call by default. Items are copied in order while they fit; an item that would go past the limit is still moved into the trash, without the extra copy, and a warning names it (`copy-first skipped for ...`). Raise the limit for one call with `--copy-first-max <size>`. (Before dazzlecmd-lib 0.10.55 a larger batch was refused.)
 - Configure in `~/.safedel/config.json` under `copy_first` (`mode`, `max_bytes`), or with `SAFEDEL_COPY_FIRST` and `SAFEDEL_COPY_FIRST_MAX`.
 
+### Settle: copies that do not pile up
+
+A copy-first copy is meant to be short-lived. Once its batch's window has passed, **settle** compares the stored item with what was recorded when the copy was made (each file's SHA-256, size and modified time; every link still a link to the same target) and, when they match, removes the copy. The stored item is never touched; settle releases copies only.
+
+- **The window** starts at 24 hours and shrinks by one hour each day after the store's first copy-first delete, down to 2 hours. Each copy's release time is fixed when it is made, so a later, shorter setting never shortens it. Configure `copy_first.release_after` (`start_hours`, `floor_hours`, `step_hours_per_day`; `start_hours: 0` releases as soon as settle runs).
+- **When it runs:** automatically before `list`, `recover`, `status` and a delete (a quick pass that skips copies over 50 MB and never waits on another safedel process), and on demand with `dz safedel settle` (`--dry-run` shows what it would do). Turn the automatic pass off with `copy_first.settle: off`.
+- **When something differs**, the copy is kept and the batch is flagged: `list` shows `COPY KEPT, settle flagged it: <reason>` and `status` counts them. After looking, `dz safedel settle --acknowledge <batch>` clears the flag; the copy is then kept until the batch is cleaned.
+
 ---
 
 ## Recipes

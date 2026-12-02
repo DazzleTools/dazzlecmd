@@ -455,3 +455,48 @@ def test_the_report_names_this_batch_not_last(cli, tmp_path):
     name = os.listdir(tmp_path / "trash")[0]
     assert f"dz safedel recover {name}" in out
     assert "recover last" not in out
+
+
+# -- settle (dazzlecmd-lib 0.10.60) ---------------------------------------------
+
+def _settle_now(monkeypatch, enabled=True):
+    """Copies due at once (window 0) and the off switch as given."""
+    from dazzlecmd_lib.core.safedel import _settle
+    monkeypatch.setattr(_settle, "ramp_settings",
+                        lambda config=None: {"start_hours": 0.0, "floor_hours": 0.0, "step_hours_per_day": 0.0})
+    monkeypatch.setattr(_settle, "settle_enabled", lambda config=None: enabled)
+    monkeypatch.setattr(sd, "settle_enabled", lambda config=None: enabled)
+
+
+def _copy_dirs(tmp_path):
+    trash = tmp_path / "trash"
+    return [d for d in trash.iterdir() if (d / "copy-first").is_dir()] if trash.is_dir() else []
+
+
+def test_settle_dry_run_lists_and_changes_nothing(cli, tmp_path, monkeypatch):
+    _settle_now(monkeypatch, enabled=False)              # no automatic pass in between
+    f = _write(tmp_path / "src" / "a.txt", b"A")
+    rc, out, err = cli(["--yes", f], copy_first="always")
+    assert rc == 0 and len(_copy_dirs(tmp_path)) == 1
+    rc, out, err = cli(["settle", "--dry-run"])
+    assert rc == 0 and "would release" in out and _last_line(out).startswith("safedel: WOULD RELEASE 1 released")
+    assert len(_copy_dirs(tmp_path)) == 1                 # nothing changed
+
+
+def test_the_automatic_pass_releases_due_copies_before_list(cli, tmp_path, monkeypatch):
+    _settle_now(monkeypatch, enabled=True)
+    f = _write(tmp_path / "src" / "a.txt", b"A")
+    cli(["--yes", f], copy_first="always")
+    rc, out, err = cli(["list"])
+    assert rc == 0 and "settle: released 1 copy-first copy" in err
+    assert _copy_dirs(tmp_path) == []
+
+
+def test_the_off_switch_stops_the_automatic_pass(cli, tmp_path, monkeypatch):
+    _settle_now(monkeypatch, enabled=False)
+    f = _write(tmp_path / "src" / "a.txt", b"A")
+    cli(["--yes", f], copy_first="always")
+    rc, out, err = cli(["list"])
+    assert "settle:" not in err and len(_copy_dirs(tmp_path)) == 1
+    rc, out, err = cli(["settle"])                        # the explicit verb still runs
+    assert _last_line(out).startswith("safedel: SETTLED 1 released") and _copy_dirs(tmp_path) == []
