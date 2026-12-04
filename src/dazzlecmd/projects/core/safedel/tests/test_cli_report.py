@@ -56,6 +56,23 @@ def test_report_marks_refused_items_and_names_the_real_store(capsys, tmp_path):
     assert f"Trash store: {store}" in out
 
 
+def test_a_run_that_kept_no_batch_names_none(capsys):
+    """dazzlecmd-lib 0.10.62 drops the batch when nothing moved. The report
+    printed "Staged with errors: " and "To recover:  dz safedel recover "
+    with an empty name."""
+    result = TrashResult(
+        success=False, folder_name="", folder_path="",
+        entries=[_entry("doc.txt", None)],
+        errors=["copy-first failed for C:\\src\\doc.txt: copy differs from the original"],
+        not_staged_count=1,
+    )
+    safedel._print_delete_report(result)
+    cap = capsys.readouterr()
+    assert "Nothing was moved; no batch was kept." in cap.err
+    assert "To recover" not in cap.out and "Trash store" not in cap.out
+    assert "Staged with errors" not in cap.err
+
+
 def test_json_output_carries_the_same_status(capsys, tmp_path, monkeypatch):
     """--json gets a per-entry status, so scripts can tell refused items apart."""
     folder = tmp_path / "store" / "2026-11-10__00-00-00"

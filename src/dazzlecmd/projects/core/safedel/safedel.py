@@ -610,6 +610,9 @@ def _print_delete_report(result) -> None:
     """Print the human-readable report for a finished delete batch."""
     if result.success:
         print(f"\n  Staged to trash: {result.folder_name}")
+    elif not result.folder_name:
+        # dazzlecmd-lib 0.10.62 drops the batch when nothing was moved
+        print("\n  Nothing was moved; no batch was kept.", file=sys.stderr)
     else:
         print(f"\n  Staged with errors: {result.folder_name}", file=sys.stderr)
 
@@ -637,6 +640,8 @@ def _print_delete_report(result) -> None:
               f"copy (SHA-256 of content; the copy's own timestamps are new) "
               f"under {os.path.join(result.folder_path, 'copy-first')}")
 
+    if not result.folder_name:
+        return                      # no batch: nothing to recover or list
     # Recovery instructions name THIS batch: "last" can be another session's
     # deletion. The store is the one this batch actually went to (often the
     # per-volume store), not the central default.

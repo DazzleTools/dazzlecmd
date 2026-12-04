@@ -4,6 +4,14 @@ All notable changes to dazzlecmd are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions use [Semantic Versioning](https://semver.org/).
 
+## [0.13.19-alpha] - 2026-12-04
+
+### Fixed
+- **A delete that moved nothing no longer names a batch.** When every item failed (for example a copy-first copy that did not verify), the report printed "Staged with errors:" and "To recover: dz safedel recover" with an empty name. It now says "Nothing was moved; no batch was kept." and prints no recover, list or store lines.
+
+### Changed
+- **Requires `dazzlecmd-lib>=0.10.62a0`**, which settles copy-first copies safely alongside `clean` and recovery, never leaves an empty batch, and reports a folder it could not fully remove.
+
 ## [0.13.18-alpha] - 2026-12-02
 
 ### Added
@@ -4530,7 +4538,7 @@ Phase 2 ships as a PATCH bump (0.7.8 -> 0.7.9) following the project's conventio
 - Core kit: rn (regex file renamer)
 - DazzleTools kit: dos2unix, delete-nul, srch-path, split
 
-[Unreleased]: https://github.com/DazzleTools/dazzlecmd/compare/v0.13.18a1...HEAD
+[Unreleased]: https://github.com/DazzleTools/dazzlecmd/compare/v0.13.19a1...HEAD
 [0.7.42]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.41...v0.7.42
 [0.7.41]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.40...v0.7.41
 [0.7.40]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.39...v0.7.40
