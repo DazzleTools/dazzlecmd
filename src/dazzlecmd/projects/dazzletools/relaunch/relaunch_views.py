@@ -54,7 +54,8 @@ def _session_live(claims) -> bool:
 def roster(doc, claims, history, tab) -> Tuple[List[str], Dict[str, Any]]:
     live = _session_live(claims)
     boot = rc.default_boot()
-    held = [c["member_id"] for c in claims if c["set"] == doc["name"]]
+    ids = {m["id"] for m in doc["members"]}
+    held = [c["member_id"] for c in claims if c["set"] == doc["name"] and c["member_id"] in ids]
     nxt = rc.order_free(doc, held, history)
     rows, data = [], []
     head = f"{doc['display_name']}  ({len(doc['members'])} members, {len(set(held))} claimed)"
@@ -157,8 +158,10 @@ def cmd_list(parsed, json_mode: bool) -> int:
             rows.append(f"  {d['name']:<20} UNREADABLE: {d['_error']}")
             data.append({"set": d["name"], "error": d["_error"]})
             continue
-        held = {c["member_id"] for c in claims if c["set"] == d["name"]}
-        mine = [c for c in claims if c["set"] == d["name"] and tab and tab.matches(c.get("anchor", {}))]
+        ids = {m["id"] for m in d.get("members", [])}
+        held = {c["member_id"] for c in claims if c["set"] == d["name"] and c["member_id"] in ids}
+        mine = [c for c in claims if c["set"] == d["name"] and c["member_id"] in ids
+                and tab and tab.matches(c.get("anchor", {}))]
         last_n = sum(1 for m in d["members"]
                      if rc.tag(history, d["name"], m["id"], live).startswith("open last session"))
         flag = " (disabled)" if d.get("_disabled") else ""

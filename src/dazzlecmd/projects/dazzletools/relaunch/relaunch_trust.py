@@ -49,8 +49,9 @@ def record(set_name: str, m: Dict[str, Any], home=None) -> None:
     atomic_write_json(_path(home), data, indent=2, default=None)
 
 
-def swap_ids(set_name: str, a: int, b: int, home=None) -> None:
-    """``swap`` renumbered two members: their approvals move with them, so nothing is re-asked."""
+def remap_ids(set_name: str, mapping: Dict[int, int], drop=(), home=None) -> None:
+    """Members were renumbered (``swap``, ``drop rm``): approvals follow them, so nothing is
+    re-asked; a removed member's approval is dropped, so it can never vouch for another."""
     p = _path(home)
     if not os.path.isfile(p):
         return
@@ -59,12 +60,20 @@ def swap_ids(set_name: str, a: int, b: int, home=None) -> None:
     approved = data["approved"].get(set_name)
     if not approved:
         return
-    va, vb = approved.pop(str(a), None), approved.pop(str(b), None)
-    if va is not None:
-        approved[str(b)] = va
-    if vb is not None:
-        approved[str(a)] = vb
+    drop = {int(d) for d in drop}
+    moved = {}
+    for k, v in approved.items():
+        old = int(k)
+        if old in drop:
+            continue
+        moved[str(mapping.get(old, old))] = v
+    data["approved"][set_name] = moved
     atomic_write_json(p, data, indent=2, default=None)
+
+
+def swap_ids(set_name: str, a: int, b: int, home=None) -> None:
+    """``swap`` renumbered two members: their approvals move with them."""
+    remap_ids(set_name, {a: b, b: a}, home=home)
 
 
 def is_trusted(doc: Dict[str, Any], m: Dict[str, Any], home=None) -> bool:

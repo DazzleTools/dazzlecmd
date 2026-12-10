@@ -56,7 +56,7 @@ Every `claim` prints what it took, with a tag -- `open last session -- before re
 | `<set> claim [<id>]` | take the next member (or that one); `-o` run it here; `--next` take another; `--yes` a second copy of one open elsewhere |
 | `<set> launch [<id>...]` | start the set's **detached** members -- programs that need no tab, such as an editor (`add --detach -- code C:\code\ck3`). Each starts once per boot, with no window and no claim; naming one starts it again. Asks first, like `claim -o` |
 | `release` | let go of this tab's member; `<set> release --all` |
-| `<set> drop rm\|disable [<id>...]` | remove (a whole set goes to the safedel trash; `dz safedel recover` brings it back) or hide |
+| `<set> drop rm\|disable [<id>...]` | remove (a whole set goes to the safedel trash; `dz safedel recover` brings it back) or hide. Removing members closes the gap -- the rest are numbered 1, 2, 3... again, and their claims, history and approvals move with them; a removed member's claim is released |
 | `<set> enable [<id>...]` | undo disable |
 | `<set> swap <id> <id>` | two members trade places and numbers (`swap 2 4 ck3` works too); a tab's claim, the opened history and an approved command follow the member, so nothing is re-asked |
 | `shell-init cmd\|bash` | print the `dzr` wrapper |

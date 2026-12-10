@@ -4,6 +4,17 @@ All notable changes to dazzlecmd are documented here.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/). Versions use [Semantic Versioning](https://semver.org/).
 
+## [0.13.20-alpha] - 2026-12-10
+
+### Changed
+- **`dz relaunch <set> drop rm <member>` closes the gap.** The remaining members are numbered 1, 2, 3... again, instead of a removed number staying empty for good, and the next member added takes the next number. A tab's claim, the opened history, an approved command and the once-per-boot launch record move with each member whose number changed. The first removal in a set that already has gaps from earlier versions closes those too.
+
+### Fixed
+- **Removing a member that a tab was holding left the claim behind.** The roster counted it ("3 members, 3 claimed" with a member plainly free), and a member later renumbered onto that number would have looked claimed. `drop rm` now releases the removed member's claim, and the roster counts only claims on members that exist. A tab whose member was removed can claim again in that set.
+
+### Versions
+- dazzlecmd 0.13.19 -> 0.13.20 (PATCH); dazzle-dz -> 0.13.20a0.
+
 ## [0.13.19-alpha] - 2026-12-04
 
 ### Fixed
@@ -4538,7 +4549,7 @@ Phase 2 ships as a PATCH bump (0.7.8 -> 0.7.9) following the project's conventio
 - Core kit: rn (regex file renamer)
 - DazzleTools kit: dos2unix, delete-nul, srch-path, split
 
-[Unreleased]: https://github.com/DazzleTools/dazzlecmd/compare/v0.13.19a1...HEAD
+[Unreleased]: https://github.com/DazzleTools/dazzlecmd/compare/v0.13.20a1...HEAD
 [0.7.42]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.41...v0.7.42
 [0.7.41]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.40...v0.7.41
 [0.7.40]: https://github.com/DazzleTools/dazzlecmd/compare/v0.7.39...v0.7.40

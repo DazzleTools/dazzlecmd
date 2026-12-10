@@ -188,8 +188,8 @@ def record_launched(set_name: str, member_id: int, boot: Optional[float], home=N
     atomic_write_json(p, data, indent=2, default=None)
 
 
-def swap_launched(set_name: str, a: int, b: int, home=None) -> None:
-    """``swap`` renumbered two members: their once-per-boot launch record moves with them."""
+def remap_launched(set_name: str, mapping, drop=(), home=None) -> None:
+    """Members were renumbered (``swap``, ``drop rm``): the once-per-boot launch record follows."""
     import json
     from dazzle_filekit import atomic_write_json
     p = _launched_path(home)
@@ -202,12 +202,14 @@ def swap_launched(set_name: str, a: int, b: int, home=None) -> None:
     rec = data.get(set_name)
     if not rec:
         return
-    va, vb = rec.pop(str(a), None), rec.pop(str(b), None)
-    if va is not None:
-        rec[str(b)] = va
-    if vb is not None:
-        rec[str(a)] = vb
+    drop = {int(d) for d in drop}
+    data[set_name] = {str(mapping.get(int(k), int(k))): v for k, v in rec.items() if int(k) not in drop}
     atomic_write_json(p, data, indent=2, default=None)
+
+
+def swap_launched(set_name: str, a: int, b: int, home=None) -> None:
+    """``swap`` renumbered two members: their launch record moves with them."""
+    remap_launched(set_name, {a: b, b: a}, home=home)
 
 
 def open_asks(home=None, env=None) -> bool:

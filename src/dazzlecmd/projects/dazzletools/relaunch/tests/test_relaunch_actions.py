@@ -178,7 +178,9 @@ def test_drop_disable_enable_and_rm_member(w, capsys):
     assert run(["ck3", "enable", "3"], capsys)[0] == 0
     assert run(["ck3", "drop", "rm", "2"], capsys)[0] == 0
     doc = rs.load_set("ck3")
-    assert [m["id"] for m in doc["members"]] == [1, 3] and doc["removed"][0]["member"]["id"] == 2
+    # the gap closes (0.13.17): the old member 3 is number 2 now; the tombstone keeps the old record
+    assert [m["id"] for m in doc["members"]] == [1, 2] and doc["removed"][0]["member"]["id"] == 2
+    assert doc["next_member_id"] == 3
     assert run(["ck3", "drop", "disable"], capsys)[0] == 0
     assert rs.find_set_file("ck3").endswith(os.path.join("disabled", "ck3.json"))
     assert run(["ck3", "enable"], capsys)[0] == 0

@@ -283,10 +283,11 @@ def validate_set(doc: Any, source: str = "set") -> Dict[str, Any]:
             if lab in seen_labels:
                 raise StoreError(f"{source}: label {lab!r} appears twice")
             seen_labels.add(lab)
-    used = seen_ids | {t.get("member", {}).get("id") for t in doc.get("removed", []) if isinstance(t, dict)}
+    # Numbers are reused since 0.13.17 (drop rm closes the gap, and the removed member's records go
+    # with it), so only current members bound the next number; tombstones are history.
     nxt = doc.get("next_member_id")
-    if not isinstance(nxt, int) or any(isinstance(i, int) and i >= nxt for i in used):
-        raise StoreError(f"{source}: 'next_member_id' must be above every id ever used")
+    if not isinstance(nxt, int) or any(isinstance(i, int) and i >= nxt for i in seen_ids):
+        raise StoreError(f"{source}: 'next_member_id' must be above every member's number")
     return doc
 
 
@@ -416,6 +417,21 @@ def remove_member(doc: Dict[str, Any], ref: str) -> Dict[str, Any]:
     doc["members"] = [x for x in doc["members"] if x is not m]
     doc.setdefault("removed", []).append({"removed_at": _now(), "member": m})
     return m
+
+
+def close_gaps(doc: Dict[str, Any], removed_ids) -> Dict[int, int]:
+    """After members were removed, number the rest down so the roster has no holes: each member
+    above a removed one drops by the count of removed ids below it. Returns {old: new} for the
+    members whose number changed; the caller moves their records (claims, history, approvals,
+    launch record) the same way, under the store lock."""
+    # Number by rank of the current ids, so this also closes gaps left before 0.13.17 (removals
+    # used to retire numbers), not only the ones this removal opened.
+    rank = {old: i + 1 for i, old in enumerate(sorted(m["id"] for m in doc["members"]))}
+    mapping = {old: new for old, new in rank.items() if old != new}
+    for m in doc["members"]:
+        m["id"] = rank[m["id"]]
+    doc["next_member_id"] = len(doc["members"]) + 1
+    return mapping
 
 
 def set_member_disabled(doc: Dict[str, Any], ref: str, disabled: bool) -> Dict[str, Any]:

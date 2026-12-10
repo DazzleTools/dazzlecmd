@@ -271,6 +271,11 @@ def claim(set_name: str, tab: Tab, member_ref: Optional[str] = None, *,
         live = live_claims(claims, liveness)
         mine = claim_of_tab(live, tab)
         released = None
+        if (mine is not None and mine["set"] == doc["name"]
+                and not any(m["id"] == mine["member_id"] for m in doc["members"])):
+            # this tab held a member that has since been removed: that claim is void
+            live = [c for c in live if c is not mine]
+            mine = None
 
         if mine is not None and mine["set"] != doc["name"]:
             raise ClaimError(f"this tab already holds {mine['set']}:{mine['member_id']} -- "
@@ -351,25 +356,34 @@ def claim(set_name: str, tab: Tab, member_ref: Optional[str] = None, *,
         return res
 
 
-def swap_member_refs_unlocked(set_name: str, a: int, b: int, home: Optional[str] = None) -> None:
-    """Exchange member ids ``a`` and ``b`` in claims and history. The caller holds the store lock
-    (``swap`` renumbers the two members in the same lock, so nothing sees a half-swapped set)."""
-    swap = {a: b, b: a}
-    claims = load_claims(home)
+def remap_member_refs_unlocked(set_name: str, mapping: Dict[int, int], drop: Iterable[int] = (),
+                               home: Optional[str] = None) -> None:
+    """Renumber member ids in claims and history: ``mapping`` old -> new; ids in ``drop`` (removed
+    members) lose their claims and history. The caller holds the store lock and renumbers the set
+    in the same lock, so nothing sees a half-renumbered set. Used by ``swap`` and ``drop rm``."""
+    drop = set(drop)
+    claims = [c for c in load_claims(home)
+              if not (c.get("set") == set_name and c.get("member_id") in drop)]
     for c in claims:
-        if c.get("set") == set_name and c.get("member_id") in swap:
-            c["member_id"] = swap[c["member_id"]]
+        if c.get("set") == set_name and c.get("member_id") in mapping:
+            c["member_id"] = mapping[c["member_id"]]
     history = load_history(home)
     opened = history.get("opened", {}).get(set_name)
     if opened is not None:
-        ka, kb = str(a), str(b)
-        va, vb = opened.pop(ka, None), opened.pop(kb, None)
-        if va is not None:
-            opened[kb] = va
-        if vb is not None:
-            opened[ka] = vb
+        moved = {}
+        for k, v in list(opened.items()):
+            old = int(k)
+            if old in drop:
+                continue
+            moved[str(mapping.get(old, old))] = v
+        history["opened"][set_name] = moved
     _write(claims_path(home), {"format": 1, "claims": claims})
     _write(history_path(home), history)
+
+
+def swap_member_refs_unlocked(set_name: str, a: int, b: int, home: Optional[str] = None) -> None:
+    """``swap``: exchange member ids ``a`` and ``b`` in claims and history (store lock held)."""
+    remap_member_refs_unlocked(set_name, {a: b, b: a}, home=home)
 
 
 def unclaim(result: "ClaimResult", tab: Tab, *, home: Optional[str] = None,

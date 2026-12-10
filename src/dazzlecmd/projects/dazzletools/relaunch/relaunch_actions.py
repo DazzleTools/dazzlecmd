@@ -281,15 +281,35 @@ def cmd_drop(parsed, json_mode: bool) -> int:
         raise rs.StoreError("drop needs a mode: dz relaunch <set> drop rm|disable [<member>...]")
     mode, refs = rest[0], rest[1:]
     if refs:
+        mapping = {}
         with rc.store_lock():
             doc = rs.load_set(set_name)
-            done = []
-            for r in refs:
-                if mode == "rm":
-                    done.append(rs.remove_member(doc, r)["id"])
-                else:
-                    done.append(rs.set_member_disabled(doc, r, True)["id"])
-            rs.save_set(doc)
+            if mode == "rm":
+                # resolve every reference first: numbers shift once the gaps close
+                targets = [rs.find_member(doc, r) for r in refs]
+                done = sorted({m["id"] for m in targets})
+                # claims left on numbers that no longer exist (removed before this fix) must go
+                # too, or a member moving down onto that number would look claimed
+                existing = {m["id"] for m in doc["members"]}
+                orphans = {c["member_id"] for c in rc.load_claims()
+                           if c.get("set") == doc["name"] and c.get("member_id") not in existing}
+                for mid in done:
+                    rs.remove_member(doc, str(mid))
+                mapping = rs.close_gaps(doc, done)
+                rs.save_set(doc)
+                # the removed members' claims, history, approvals and launch record go with them;
+                # everyone who moved down keeps theirs under the new number
+                import relaunch_launch as launch
+                import relaunch_trust as trust
+                rc.remap_member_refs_unlocked(doc["name"], mapping, drop=set(done) | orphans)
+                trust.remap_ids(doc["name"], mapping, drop=done)
+                launch.remap_launched(doc["name"], mapping, drop=done)
+            else:
+                done = [rs.set_member_disabled(doc, r, True)["id"] for r in refs]
+                rs.save_set(doc)
+        if mapping:
+            moves = ", ".join(f"{old}->{new}" for old, new in sorted(mapping.items()))
+            print(f"renumbered {set_name}: {moves}")
         verb = "REMOVED" if mode == "rm" else "DISABLED"
         return io.finish(verb, f"{set_name} {' '.join(map(str, done))}", json_mode=json_mode)
     path = rs.find_set_file(set_name)
